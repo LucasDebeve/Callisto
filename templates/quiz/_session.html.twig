@@ -1,0 +1,15 @@
+{#
+    Cadre commun aux pages d'une tentative (questions, récapitulatif). Le contrôleur « quiz » enchaîne les pages
+    sans rechargement (le plein écran est ainsi conservé) et transmet le journal d'événements.
+    Sans JavaScript, tout fonctionne en pages classiques. Variables : attempt, item.
+    Ce partiel ouvre la balise du contrôleur ; chaque page la referme après son cadre « frame ».
+#}
+<div data-controller="quiz"
+     data-quiz-journal-url-value="{{ path('quiz_journal', {id: attempt.id}) }}"
+     data-quiz-token-value="{{ csrf_token('quiz_journal_' ~ attempt.id) }}">
+    <div class="quiz-bar">
+        <p class="eyebrow">{{ item ? item.title : attempt.itemCode }}</p>
+        <button type="button" class="btn btn-ghost btn-sm" data-quiz-target="fullscreen" data-action="quiz#toggleFullscreen" hidden aria-pressed="false">
+            {{ icon('scan', 'icon-sm') }}<span data-quiz-target="fullscreenLabel">Plein écran</span>
+        </button>
+    </div>

@@ -66,4 +66,27 @@ class AttemptRepository extends ServiceEntityRepository
             ->setParameter('limit', $limit)
             ->execute();
     }
+
+    /**
+     * Tentatives envoyées par les élèves des classes d'un enseignant, les plus récentes d'abord.
+     *
+     * @return list<Attempt>
+     */
+    public function findSubmittedForTeacher(User $teacher, ?int $classId = null, int $limit = 150): array
+    {
+        $qb = $this->createQueryBuilder('a')
+            ->addSelect('s')
+            ->join('a.student', 's')
+            ->join('s.schoolClass', 'c')
+            ->where('c.teacher = :teacher')
+            ->andWhere('a.submittedAt IS NOT NULL')
+            ->setParameter('teacher', $teacher)
+            ->orderBy('a.submittedAt', 'DESC')
+            ->setMaxResults($limit);
+        if (null !== $classId) {
+            $qb->andWhere('c.id = :class')->setParameter('class', $classId);
+        }
+
+        return $qb->getQuery()->getResult();
+    }
 }

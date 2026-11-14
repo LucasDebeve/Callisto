@@ -8,6 +8,7 @@ import PasswordRulesController from './controllers/password_rules_controller.js'
 import EntryGridController from './controllers/entry_grid_controller.js';
 import ConfirmController from './controllers/confirm_controller.js';
 import PreferencesController from './controllers/preferences_controller.js';
+import QuizController from './controllers/quiz_controller.js';
 
 const application = Application.start();
 application.register('theme', ThemeController);
@@ -19,3 +20,4 @@ application.register('password-rules', PasswordRulesController);
 application.register('entry-grid', EntryGridController);
 application.register('confirm', ConfirmController);
 application.register('preferences', PreferencesController);
+application.register('quiz', QuizController);

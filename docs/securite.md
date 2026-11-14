@@ -55,6 +55,18 @@ Chaque exigence du cahier des charges, où elle est mise en œuvre, et le test q
 | R6 information | `/mentions-legales` (texte à compléter avec le chef d'établissement et le DPD) |
 | R7 registre | démarche administrative hors application |
 
+## QCM : journal d'événements et indices
+
+| Élément | Mise en œuvre |
+|---|---|
+| Journal | `quiz_attempt_event` : début, affichage de chaque question, réponse enregistrée, envoi (heures du serveur, à la milliseconde) ; perte de focus, onglet masqué, sortie du plein écran, collage dans une réponse (longueur seulement), essais de copie (signalés par le navigateur, types filtrés, 400 au plus par tentative) ; changement d'adresse IP ou de navigateur en cours de test (comparaison faite par le serveur à chaque requête de la tentative) |
+| Temps de réponse | calculés par le serveur entre l'affichage d'une question et l'enregistrement de sa réponse ; le navigateur ne les fournit pas |
+| Indices | `AttemptAnalysis` : réponse juste en moins de 5 s sur une question avec code (2 s sinon), régularité des temps inhabituelle (écart relatif < 15 % sur 5 questions ou plus), sorties de la page, sortie du plein écran, collage, changement d'IP ou de navigateur. Visibles uniquement par l'enseignant, sans effet sur la correction ni sur les validations |
+| Graine | chaque tentative est composée à partir d'une graine conservée (`AttemptComposer`, générateur Xoshiro256**) : ordre des questions et des propositions, valeurs des questions paramétrées. Reconstitution vérifiée dans la vue enseignant |
+| Questions paramétrées | valeurs différentes d'un élève à l'autre ; la réponse attendue n'est calculée et gardée que côté serveur (`QuizJournalTest`) |
+| Copie de l'énoncé | sélection, copie et clic droit désactivés sur l'énoncé, et ces essais journalisés. **Ce n'est pas une protection** : il suffit de recopier ou de photographier la question. C'est un frein à la copie vers un outil d'IA en un geste, présenté comme tel nulle part dans l'interface |
+| Transparence | l'élève est informé sur la page du QCM de ce qui est enregistré ; les mentions légales le détaillent |
+
 ## Limite connue
 
 Un QCM passé à la maison ne peut pas empêcher l'entraide ou le partage de réponses. La banque, le tirage

@@ -7,17 +7,28 @@ namespace App\Content\Import;
 use App\Content\Markdown\InternalLink;
 use App\Content\Markdown\LinkResolver;
 use App\Content\Markdown\MarkdownRenderer;
+use App\Quiz\Template\QuestionInstantiator;
+use App\Quiz\Template\TemplateEngine;
+use App\Quiz\Template\TemplateException;
 use App\Referential\Domain\DependencyGraph;
+use Random\Engine\Xoshiro256StarStar;
+use Random\Randomizer;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
  * Contrôles de cohérence du contenu chargé (EC2) et rendu Markdown :
  * références existantes, dépendances sans cycle, au moins une bonne réponse, liens internes valides, aucun HTML brut.
  */
+/**
+ * @phpstan-import-type QuestionData from PreparedContent
+ */
 final readonly class ContentValidator
 {
+    public const PARAMETER_SAMPLES = 40;
+
     public function __construct(
         private MarkdownRenderer $markdown,
+        private QuestionInstantiator $instantiator,
         private UrlGeneratorInterface $urls,
     ) {
     }
@@ -164,6 +175,18 @@ final readonly class ContentValidator
             }
         }
         foreach ($c->questions as $code => $q) {
+            $q['template'] = null;
+            $c->questions[$code] = $q;
+            if ([] !== $q['parameters'] || [] !== $q['computations']) {
+                $c->questions[$code] = $this->checkParameterized($q, $code, $report);
+                continue;
+            }
+            foreach ([$q['prompt'], $q['code'] ?? '', ...array_column($q['choices'], 'texte'), ...$q['accepted'], $q['explanation'] ?? ''] as $text) {
+                if (TemplateEngine::hasPlaceholder($text)) {
+                    $report->error($q['file'], \sprintf('question « %s » : « {{ … }} » utilisé sans paramètres ni calculs.', $code));
+                    break;
+                }
+            }
             $chapter = $c->items[$q['item']]['chapter'] ?? '';
             $resolver = $this->resolver($c, $chapter);
             $prompt = $this->markdown->render($q['prompt'], $resolver, 3);
@@ -183,6 +206,104 @@ final readonly class ContentValidator
                 $c->questions[$code]['explanationHtml'] = $explanation->html;
             }
         }
+    }
+
+    /**
+     * Question paramétrée : on l'instancie avec plusieurs graines pour vérifier qu'elle reste valide
+     * quelles que soient les valeurs tirées (expressions, Markdown, choix distincts, bonne réponse).
+     *
+     * @param QuestionData $q
+     *
+     * @return QuestionData la question, avec un exemple rendu et son gabarit si elle est valide
+     */
+    private function checkParameterized(array $q, string $code, ImportReport $report): array
+    {
+        $fail = static fn (string $message) => $report->error($q['file'], \sprintf('question « %s » : %s', $code, $message));
+
+        $names = [...array_keys($q['parameters']), ...array_keys($q['computations'])];
+        foreach ($names as $name) {
+            if (!preg_match(TemplateEngine::NAME_PATTERN, (string) $name)) {
+                $fail(\sprintf('nom de paramètre ou de calcul « %s » invalide.', $name));
+
+                return $q;
+            }
+        }
+        if (\count($names) !== \count(array_unique($names))) {
+            $fail('un calcul porte le même nom qu\'un paramètre.');
+
+            return $q;
+        }
+        foreach ($q['parameters'] as $name => $definition) {
+            foreach ($definition['different_de'] ?? [] as $other) {
+                if (!isset($q['parameters'][$other])) {
+                    $fail(\sprintf('paramètre « %s » : different_de cite « %s », qui n\'est pas un paramètre déclaré avant.', $name, $other));
+
+                    return $q;
+                }
+            }
+        }
+
+        $template = [
+            'parameters' => $q['parameters'],
+            'computations' => $q['computations'],
+            'prompt' => $q['prompt'],
+            'code' => $q['code'],
+            'language' => $q['language'],
+            'choices' => $q['choices'],
+            'accepted' => $q['accepted'],
+            'explanation' => $q['explanation'],
+        ];
+        $variants = [];
+        $example = null;
+        for ($seed = 1; $seed <= self::PARAMETER_SAMPLES; ++$seed) {
+            try {
+                $instance = $this->instantiator->instantiate($template, new Randomizer(new Xoshiro256StarStar($seed)));
+            } catch (TemplateException $e) {
+                $fail($e->getMessage());
+
+                return $q;
+            }
+            $described = self::describeValues($instance['values']);
+            if ([] !== $instance['errors']) {
+                $hint = str_contains($instance['errors'][0], 'Lien interne') ? ' Les liens internes ne sont pas permis dans une question paramétrée.' : '';
+                $fail($instance['errors'][0].' (avec '.$described.').'.$hint);
+
+                return $q;
+            }
+            $texts = array_column($instance['choices'], 'text');
+            if (\count($texts) !== \count(array_unique($texts))) {
+                $fail('deux choix deviennent identiques avec '.$described.'.');
+
+                return $q;
+            }
+            if ('courte' === $q['type'] && [] === $instance['accepted']) {
+                $fail('aucune réponse acceptée avec '.$described.'.');
+
+                return $q;
+            }
+            if (1 === $seed) {
+                $example = $instance;
+            }
+            $variants[$instance['promptHtml'].'|'.$instance['codeHtml']] = true;
+        }
+        if (\count($variants) < 2) {
+            $report->warning($q['file'], \sprintf('question « %s » : les paramètres ne changent jamais l\'énoncé.', $code));
+        }
+        // Exemple rendu (première graine) pour la relecture de la banque dans l'espace enseignant.
+        $q['promptHtml'] = $example['promptHtml'];
+        $q['codeHtml'] = $example['codeHtml'];
+        $q['choicesHtml'] = array_map(static fn (array $ch) => ['key' => $ch['key'], 'html' => $ch['html'], 'correct' => $ch['correct']], $example['choices']);
+        $q['explanationHtml'] = $example['explanationHtml'];
+        $q['accepted'] = $example['accepted'];
+        $q['template'] = $template;
+
+        return $q;
+    }
+
+    /** @param array<string, scalar> $values */
+    private static function describeValues(array $values): string
+    {
+        return implode(', ', array_map(static fn (string $k, mixed $v) => $k.' = '.TemplateEngine::stringify($v), array_keys($values), $values));
     }
 
     /** @param list<string> $errors */

@@ -215,6 +215,7 @@ final readonly class ContentPublisher
                 QuestionType::Short === $type ? [] : $data['choicesHtml'],
                 $data['accepted'],
                 $data['explanationHtml'],
+                $data['template'] ?? null,
             );
             $this->em->persist($question);
         }

@@ -11,13 +11,16 @@ use App\Quiz\Domain\QuestionType;
 use App\Quiz\Entity\Attempt;
 use App\Quiz\Repository\AttemptRepository;
 use App\Quiz\Security\AttemptVoter;
+use App\Quiz\Service\AttemptJournal;
 use App\Quiz\Service\QuizRunner;
 use App\Referential\Domain\ItemType;
 use App\Referential\Service\ReferentialCatalog;
+use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
@@ -37,6 +40,8 @@ final class QuizController extends AbstractController
         private readonly QuizRunner $runner,
         private readonly ReferentialCatalog $referential,
         private readonly ClockInterface $clock,
+        private readonly AttemptJournal $journal,
+        private readonly EntityManagerInterface $em,
     ) {
     }
 
@@ -71,7 +76,7 @@ final class QuizController extends AbstractController
         if (!$limiter->create('student-'.$student->getId())->consume()->isAccepted()) {
             throw new TooManyRequestsHttpException(60, 'Trop de tentatives commencées. Patiente une minute.');
         }
-        $attempt = $this->runner->start($student, $item);
+        $attempt = $this->runner->start($student, $item, $request->getClientIp(), $request->headers->get('User-Agent'));
 
         return $this->redirectToRoute('quiz_question', ['id' => $attempt->getId(), 'n' => 1]);
     }
@@ -80,6 +85,7 @@ final class QuizController extends AbstractController
     #[IsGranted(AttemptVoter::OWN, subject: 'attempt', statusCode: 404)]
     public function question(#[MapEntity(id: 'id')] Attempt $attempt, int $n, Request $request): Response
     {
+        $this->journal->observe($attempt, $request);
         if ($attempt->isSubmitted()) {
             return $this->redirectToRoute('quiz_result', ['id' => $attempt->getId()]);
         }
@@ -116,6 +122,9 @@ final class QuizController extends AbstractController
             return $this->redirectToRoute('quiz_review', ['id' => $attempt->getId()]);
         }
 
+        $this->journal->record($attempt, 'affichage', $index);
+        $this->em->flush();
+
         return $this->render('quiz/question.html.twig', [
             'attempt' => $attempt,
             'item' => $this->referential->item($attempt->getItemCode()),
@@ -127,8 +136,10 @@ final class QuizController extends AbstractController
 
     #[Route('/tentative/{id}/recapitulatif', name: 'quiz_review', methods: ['GET'])]
     #[IsGranted(AttemptVoter::OWN, subject: 'attempt', statusCode: 404)]
-    public function review(#[MapEntity(id: 'id')] Attempt $attempt): Response
+    public function review(#[MapEntity(id: 'id')] Attempt $attempt, Request $request): Response
     {
+        $this->journal->observe($attempt, $request);
+        $this->em->flush();
         if ($attempt->isSubmitted()) {
             return $this->redirectToRoute('quiz_result', ['id' => $attempt->getId()]);
         }
@@ -149,7 +160,9 @@ final class QuizController extends AbstractController
         if (!$this->isCsrfTokenValid('quiz_submit_'.$attempt->getId(), $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Jeton CSRF invalide.');
         }
+        $this->journal->observe($attempt, $request);
         if ($attempt->isSubmitted()) {
+            $this->em->flush();
             $this->addFlash('info', 'Cette tentative a déjà été envoyée.');
 
             return $this->redirectToRoute('quiz_result', ['id' => $attempt->getId()]);
@@ -165,6 +178,37 @@ final class QuizController extends AbstractController
         }
 
         return $this->redirectToRoute('quiz_result', ['id' => $attempt->getId()]);
+    }
+
+    /**
+     * Événements signalés par le navigateur pendant la tentative (changement d'onglet, plein écran, collage…).
+     * Corps JSON : {"token": "...", "events": [{"type": "...", "question": 0, "at": 1731571200000, ...}]}.
+     * Accepte aussi navigator.sendBeacon, qui ne peut pas poser d'en-tête : le jeton est dans le corps.
+     */
+    #[Route('/tentative/{id}/journal', name: 'quiz_journal', methods: ['POST'])]
+    #[IsGranted(AttemptVoter::OWN, subject: 'attempt', statusCode: 404)]
+    public function journal(#[MapEntity(id: 'id')] Attempt $attempt, Request $request): Response
+    {
+        if (\strlen($request->getContent()) > 32_768) {
+            return new Response(null, Response::HTTP_REQUEST_ENTITY_TOO_LARGE);
+        }
+        try {
+            $payload = json_decode($request->getContent(), true, 8, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return new Response(null, Response::HTTP_BAD_REQUEST);
+        }
+        if (!\is_array($payload) || !\is_string($payload['token'] ?? null) || !$this->isCsrfTokenValid('quiz_journal_'.$attempt->getId(), $payload['token'])) {
+            throw $this->createAccessDeniedException('Jeton CSRF invalide.');
+        }
+        // Après l'envoi ou l'expiration, les derniers événements (par exemple à la fermeture de l'onglet) sont ignorés.
+        if (!$attempt->isOpen($this->clock->now())) {
+            return new Response(null, Response::HTTP_NO_CONTENT);
+        }
+        $this->journal->observe($attempt, $request);
+        $kept = $this->journal->recordFromClient($attempt, \is_array($payload['events'] ?? null) ? $payload['events'] : []);
+        $this->em->flush();
+
+        return new JsonResponse(['retenus' => $kept]);
     }
 
     #[Route('/tentative/{id}/resultat', name: 'quiz_result', methods: ['GET'])]

@@ -160,7 +160,68 @@ réponse ; `courte` au moins une réponse acceptée. Les réponses courtes sont 
 de la casse ni des espaces en trop (EQ7). L'énoncé, les choix et l'explication sont en Markdown.
 
 À chaque tentative, l'application tire `questions_par_tentative` questions au hasard et mélange l'ordre
-des réponses. Un savoir sans question n'a pas de QCM (avertissement à l'import).
+des questions et des réponses. Un savoir sans question n'a pas de QCM (avertissement à l'import).
+
+### Questions paramétrées
+
+Une question peut tirer ses propres valeurs pour chaque élève et chaque tentative : la conversion de 173
+pour l'un, de 205 pour l'autre ; un programme dont les noms de variables et les nombres changent. Une
+réponse recopiée d'un camarade ne sert donc à rien.
+
+```yaml
+  - code: prem-bin-p1
+    type: courte
+    enonce: Écris {{ n }} en base 2 (sans préfixe).
+    parametres:
+      n: { entier: [128, 255] }        # entier compris entre 128 et 255 (option : pas: 5)
+    calculs:
+      b: "base(n, 2)"                  # valeurs dérivées, évaluées dans l'ordre
+    reponses_acceptees: ["{{ b }}", "0b{{ b }}"]
+    explication: "{{ n }} s'écrit `{{ b }}` en base 2."
+
+  - code: prem-bou-p1
+    type: unique
+    enonce: Qu'affiche ce programme ?
+    code_source: |
+      {{ v }} = {{ d }}
+      for {{ i }} in range({{ k }}):
+          {{ v }} = {{ v }} + {{ a }}
+      print({{ v }})
+    parametres:
+      v: { nom: [total, somme, acc] }               # un identifiant parmi la liste
+      i: { nom: [i, j, n], different_de: [v] }      # jamais le même que v
+      d: { entier: [1, 5] }
+      k: { entier: [3, 7] }
+      a: { entier: [2, 9] }
+    calculs:
+      r: "d + k * a"
+    choix:
+      - texte: "{{ r }}"
+        juste: true
+      - texte: "{{ r - a }}"
+      - texte: "{{ r + a }}"
+```
+
+- Un paramètre se définit par **une** clé : `entier: [min, max]` (avec `pas` facultatif), `choix: [...]`
+  (valeurs quelconques) ou `nom: [...]` (identifiants). `different_de` cite des paramètres déclarés avant.
+- `{{ expression }}` peut apparaître dans l'énoncé, l'extrait de code, les choix, les réponses acceptées et
+  l'explication. Les expressions acceptent `+ - * / % **`, les comparaisons, `and`/`or`/`not`, `~` (mise bout
+  à bout de textes), `a ? b : c` et les fonctions : `base(n, b)`, `entier(texte, b)`, `pad(texte, largeur)`,
+  `div(a, b)` (division entière), `abs`, `min`, `max`, `str`, `upper`, `lower`, `len`. Elles ne peuvent rien
+  exécuter d'autre. Un booléen s'affiche `True`/`False`, comme en Python.
+- Les liens internes ne sont pas permis dans une question paramétrée.
+- **L'import essaie chaque question paramétrée avec 40 tirages** : une expression invalide, deux choix qui
+  deviennent identiques pour certaines valeurs (il donne alors un exemple), une réponse acceptée vide ou une
+  erreur de Markdown bloquent la publication. Un avertissement signale des paramètres qui ne changent jamais
+  l'énoncé.
+- La banque de QCM de l'espace enseignant montre un exemple ; chaque tentative garde les valeurs tirées.
+
+### Reconstitution de ce qu'a vu l'élève
+
+Le tirage des questions, leur ordre, l'ordre des propositions et les valeurs des questions paramétrées
+découlent d'une **graine** enregistrée avec la tentative. Avec la même banque, la même graine redonne
+exactement la même tentative ; la page de la tentative dans l'espace enseignant indique si c'est encore le
+cas. La tentative conserve en plus un instantané complet, qui fait foi si la banque a changé depuis.
 
 ## Ce que fait la publication
 

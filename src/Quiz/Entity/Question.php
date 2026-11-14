@@ -11,6 +11,11 @@ use Doctrine\ORM\Mapping as ORM;
 
 /**
  * Question de la banque d'un savoir (EQ1). Les bonnes réponses restent côté serveur (EQ5).
+ *
+ * Une question paramétrée garde son gabarit brut ($template) : elle est instanciée pour chaque
+ * tentative avec des valeurs tirées. Les champs HTML contiennent alors un exemple, pour la relecture.
+ *
+ * @phpstan-type QuestionTemplate array{parameters: array<string, array<string, mixed>>, computations: array<string, string>, prompt: string, code: ?string, language: string, choices: list<array{texte: string, juste: bool}>, accepted: list<string>, explanation: ?string}
  */
 #[ORM\Entity(repositoryClass: QuestionRepository::class)]
 #[ORM\Table(name: 'quiz_question')]
@@ -50,6 +55,10 @@ class Question
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $explanationHtml = null;
 
+    /** @var QuestionTemplate|null */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $template = null;
+
     #[ORM\Column]
     private bool $archived = false;
 
@@ -63,9 +72,11 @@ class Question
     /**
      * @param list<array{key: string, html: string, correct: bool}> $choices
      * @param list<string>                                          $acceptedAnswers
+     * @param QuestionTemplate|null                                 $template
      */
-    public function update(string $itemCode, QuestionType $type, string $promptHtml, ?string $codeHtml, array $choices, array $acceptedAnswers, ?string $explanationHtml): void
+    public function update(string $itemCode, QuestionType $type, string $promptHtml, ?string $codeHtml, array $choices, array $acceptedAnswers, ?string $explanationHtml, ?array $template = null): void
     {
+        $this->template = $template;
         $this->itemCode = $itemCode;
         $this->type = $type;
         $this->promptHtml = $promptHtml;
@@ -126,6 +137,17 @@ class Question
     public function getExplanationHtml(): ?string
     {
         return $this->explanationHtml;
+    }
+
+    public function isParameterized(): bool
+    {
+        return null !== $this->template;
+    }
+
+    /** @return QuestionTemplate|null */
+    public function getTemplate(): ?array
+    {
+        return $this->template;
     }
 
     public function isArchived(): bool

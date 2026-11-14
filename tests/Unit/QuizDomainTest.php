@@ -8,14 +8,11 @@ use App\Account\Entity\User;
 use App\Account\Entity\UserKind;
 use App\Quiz\Domain\AnswerChecker;
 use App\Quiz\Domain\AnswerNormalizer;
-use App\Quiz\Domain\QuestionDrawer;
 use App\Quiz\Domain\QuestionType;
 use App\Quiz\Domain\ThresholdPolicy;
 use App\Quiz\Entity\Attempt;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Random\Engine\Mt19937;
-use Random\Randomizer;
 
 final class QuizDomainTest extends TestCase
 {
@@ -53,18 +50,6 @@ final class QuizDomainTest extends TestCase
         self::assertTrue(ThresholdPolicy::isReached(1, 2, 50));
         self::assertFalse(ThresholdPolicy::isReached(0, 0, 50));
         self::assertSame(3, ThresholdPolicy::requiredScore(4, 70));
-    }
-
-    public function testDrawerTakesAtMostTheBankAndIsRandom(): void
-    {
-        $drawer = new QuestionDrawer(new Randomizer(new Mt19937(42)));
-        $pool = range(1, 20);
-        $drawn = $drawer->draw($pool, 10);
-
-        self::assertCount(10, $drawn);
-        self::assertCount(10, array_unique($drawn));
-        self::assertNotSame(range(1, 10), $drawn);
-        self::assertCount(3, $drawer->draw([1, 2, 3], 10));
     }
 
     private function attempt(\DateTimeImmutable $now): Attempt

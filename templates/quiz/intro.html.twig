@@ -16,7 +16,14 @@
                 <li>{{ item.questionsPerAttempt }} questions tirées au hasard dans la banque.</li>
                 <li>Seuil de validation : {{ item.threshold }} % de bonnes réponses.</li>
                 <li>Tentatives illimitées, correction détaillée après chaque envoi.</li>
+                <li>Certaines questions changent de valeurs d'une tentative à l'autre et d'un élève à l'autre.</li>
             </ul>
+            <details class="mb-6 text-sm">
+                <summary class="cursor-pointer font-semibold">Ce qui est enregistré pendant le QCM</summary>
+                <p class="mt-2">Le temps passé sur chaque question, les changements d'onglet ou de fenêtre, la sortie du plein écran,
+                    le texte collé dans une réponse, ainsi que l'adresse IP et le navigateur utilisés. Ton enseignant peut consulter
+                    ces informations avec tes réponses. Elles ne changent pas ta correction.</p>
+            </details>
             {% if open %}
                 <a class="btn btn-primary" href="{{ path('quiz_question', {id: open.id, n: 1}) }}">{{ icon('play') }}Reprendre la tentative en cours</a>
             {% else %}

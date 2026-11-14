@@ -1,0 +1,116 @@
+{% extends 'layout/teacher.html.twig' %}
+
+{% set labels = {
+    debut: 'Début de la tentative', affichage: 'Question affichée', reponse: 'Réponse enregistrée', envoi: 'Envoi',
+    onglet_masque: 'Onglet masqué', onglet_visible: 'Onglet de retour', focus_perdu: 'Fenêtre quittée', focus_retrouve: 'Retour sur la page',
+    plein_ecran_entree: 'Plein écran activé', plein_ecran_sortie: 'Sortie du plein écran', collage: 'Texte collé',
+    copie_bloquee: 'Essai de copie de l\'énoncé', menu_bloque: 'Clic droit sur l\'énoncé',
+    changement_ip: 'Changement d\'adresse IP', changement_navigateur: 'Changement de navigateur'
+} %}
+
+{% block title %}Tentative de {{ attempt.student.displayName }}{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="{{ path('teacher_attempts') }}">Tentatives</a></li><li><a href="{{ path('teacher_student_show', {id: attempt.student.id}) }}">{{ attempt.student.displayName }}</a></li><li aria-current="page">{{ attempt.submittedAt ? attempt.submittedAt|date('d/m/Y H:i') : 'en cours' }}</li></ol></nav>
+<h1 class="mb-1">{{ item ? item.title : attempt.itemCode }}</h1>
+<p class="muted mb-6">{{ attempt.student.displayName }} · commencée le {{ attempt.startedAt|date('d/m/Y à H:i') }}{% if attempt.submittedAt %}, envoyée le {{ attempt.submittedAt|date('d/m/Y à H:i') }}{% else %}, pas encore envoyée{% endif %}</p>
+
+<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div class="flex flex-col gap-6">
+        <section class="card" aria-labelledby="indices">
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 id="indices">Indices</h2>
+                {% include 'teacher/attempts/_flags.html.twig' with {analysis: analysis} %}
+            </div>
+            <p class="muted mb-3 text-sm">À interpréter avec ce que tu sais de l'élève : aucun indice n'est une preuve, et ils n'ont aucun effet sur la correction.</p>
+            {% if analysis.signals is empty %}
+                <p>Rien de particulier dans le journal de cette tentative.</p>
+            {% else %}
+                <ul>
+                    {% for s in analysis.signals %}
+                        <li class="signal is-{{ s.level }}"><span class="signal-mark" aria-hidden="true"></span><span class="signal-label">{{ s.label }}{% if s.level == 'attention' %}<span class="sr-only"> (à examiner)</span>{% endif %}</span><span class="signal-detail">{{ s.detail }}</span></li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+
+        <section aria-labelledby="questions-vues">
+            <h2 id="questions-vues" class="mb-1">Ce que l'élève a vu</h2>
+            <p class="muted mb-4 text-sm">Questions et propositions dans l'ordre exact où elles ont été présentées.</p>
+            {% set fast = [] %}
+            {% for s in analysis.signals|filter(s => s.code == 'reponse_eclair') %}{% set fast = s.questions %}{% endfor %}
+            <ol class="flex flex-col gap-4">
+                {% for q in questions %}
+                    {% set i = loop.index0 %}
+                    {% set given = attempt.answer(i) %}
+                    {% set right = attempt.results[i] ?? null %}
+                    {% set seconds = analysis.durations[i] ?? null %}
+                    <li class="card{{ right is same as(true) ? ' correction is-right' : (right is same as(false) ? ' correction is-wrong' : '') }}">
+                        <p class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-semibold">Question {{ loop.index }} <span class="mono muted text-sm">{{ q.code }}</span></span>
+                            <span class="flex items-center gap-3 text-sm">
+                                <span class="mono">{{ seconds is null ? '—' : seconds|attempt_seconds }}</span>
+                                {% if i in fast %}<span class="flag is-attention">très rapide</span>{% endif %}
+                                {% if right is same as(true) %}<span class="verdict is-right">{{ icon('circle-check', 'icon-sm') }}Juste</span>{% elseif right is same as(false) %}<span class="verdict is-wrong">{{ icon('circle-x', 'icon-sm') }}Faux</span>{% endif %}
+                            </span>
+                        </p>
+                        {% if q.params ?? null %}
+                            <p class="mono mb-2 text-xs muted">Valeurs : {% for k, v in q.params %}{{ k }} = {{ v|attempt_value }}{{ not loop.last ? ' · ' }}{% endfor %}</p>
+                        {% endif %}
+                        <div class="prose mb-3">{{ q.promptHtml|raw }}</div>
+                        {% if q.codeHtml %}<div class="mb-3">{{ q.codeHtml|raw }}</div>{% endif %}
+                        {% if q.type == 'courte' %}
+                            <p><span class="muted">Réponse :</span> <code>{{ given ?: '(aucune)' }}</code> · <span class="muted">acceptées :</span> {% for a in q.acceptedAnswers %}<code>{{ a }}</code>{{ not loop.last ? ', ' }}{% endfor %}</p>
+                        {% else %}
+                            <ul class="flex flex-col gap-1">
+                                {% for c in q.choices %}
+                                    {% set chosen = given is iterable ? c.key in given : given == c.key %}
+                                    <li class="answer-line {{ c.correct ? 'is-correct' : (chosen ? 'is-chosen-wrong' : '') }}">
+                                        <span class="mono text-sm">{{ loop.index }}.</span>
+                                        <span class="mt-1">{% if c.correct %}{{ icon('check', 'icon-sm', 'bonne réponse') }}{% else %}<span class="icon-sm inline-block"></span>{% endif %}</span>
+                                        <div class="prose">{{ c.html|raw }}</div>
+                                        {% if chosen %}<span class="badge ml-auto">Choix de l'élève</span>{% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ol>
+        </section>
+    </div>
+
+    <div class="flex flex-col gap-6">
+        <section class="card" aria-labelledby="resume">
+            <h2 id="resume" class="mb-3">Résumé</h2>
+            <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                <dt class="muted">Score</dt><dd class="mono">{{ attempt.submittedAt ? attempt.score ~ '/' ~ attempt.total : '—' }} (seuil {{ attempt.thresholdPercent }} %)</dd>
+                <dt class="muted">Temps hors page</dt><dd class="mono">{{ analysis.awayMs > 0 ? (analysis.awayMs / 1000)|attempt_seconds : '—' }}</dd>
+                <dt class="muted">Graine</dt><dd class="mono break-all">{{ attempt.seed ?: '—' }}</dd>
+                <dt class="muted">Reconstitution</dt>
+                <dd>{% if reconstructs is same as(true) %}identique à partir de la graine{% elseif reconstructs is same as(false) %}la banque a changé depuis : l'instantané enregistré fait foi{% else %}impossible (questions retirées) : l'instantané fait foi{% endif %}</dd>
+                <dt class="muted">Adresse IP</dt><dd class="mono">{{ attempt.ipAddress ?? '—' }}</dd>
+                <dt class="muted">Navigateur</dt><dd class="text-xs">{{ attempt.userAgent ?? '—' }}</dd>
+            </dl>
+        </section>
+
+        <section class="card" aria-labelledby="journal">
+            <h2 id="journal" class="mb-1">Journal</h2>
+            <p class="muted mb-3 text-xs">Heures du serveur ; en gris, les événements signalés par le navigateur.</p>
+            {% if events is empty %}
+                <p class="muted">Aucun événement.</p>
+            {% else %}
+                <ol class="event-list">
+                    {% for e in events %}
+                        <li class="{{ e.fromClient ? 'is-client' : '' }}">
+                            <time datetime="{{ e.displayAt|date('c') }}">{{ e.displayAt|date('H:i:s') }}</time>
+                            <span>{{ e.questionIndex is null ? '' : 'Q' ~ (e.questionIndex + 1) }}</span>
+                            <span>{{ labels[e.type] ?? e.type }}{% for k, v in e.details %}{% if k == 'duree_ms' %} ({{ (v / 1000)|attempt_seconds }}){% elseif k == 'longueur' %} ({{ v }} car.){% elseif k == 'modifiee' %}{{ v ? '' : ' (inchangée)' }}{% elseif k == 'apres' %} → {{ v }}{% endif %}{% endfor %}</span>
+                        </li>
+                    {% endfor %}
+                </ol>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}

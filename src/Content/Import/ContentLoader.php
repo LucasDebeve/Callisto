@@ -214,6 +214,8 @@ final class ContentLoader
                     'choices' => array_values(array_map(static fn (array $c) => ['texte' => (string) $c['texte'], 'juste' => (bool) $c['juste']], $question['choix'])),
                     'accepted' => array_values(array_map('strval', $question['reponses_acceptees'])),
                     'explanation' => null === $question['explication'] ? null : (string) $question['explication'],
+                    'parameters' => self::cleanParameters($question['parametres']),
+                    'computations' => array_map('strval', $question['calculs']),
                     'promptHtml' => '',
                     'codeHtml' => null,
                     'choicesHtml' => [],
@@ -368,5 +370,22 @@ final class ContentLoader
         }
 
         return substr($ref, 0, 12);
+    }
+
+    /**
+     * Ne garde que les clés renseignées de chaque paramètre (le schéma fournit des listes vides par défaut).
+     *
+     * @param array<string, array<string, mixed>> $parameters
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private static function cleanParameters(array $parameters): array
+    {
+        $clean = [];
+        foreach ($parameters as $name => $definition) {
+            $clean[(string) $name] = array_filter($definition, static fn (mixed $v): bool => null !== $v && [] !== $v);
+        }
+
+        return $clean;
     }
 }

@@ -18,7 +18,11 @@ use Symfony\Component\Uid\Uuid;
  * Tentative de QCM, créée et corrigée par le serveur (S10). Elle conserve un instantané complet
  * des questions tirées, des réponses données, du score et des dates (EQ6).
  *
- * @phpstan-type Snapshot array{code: string, type: string, promptHtml: string, codeHtml: ?string, choices: list<array{key: string, html: string, correct: bool}>, acceptedAnswers: list<string>, explanationHtml: ?string}
+ * Le tirage, l'ordre des questions, l'ordre des propositions et les valeurs des questions paramétrées
+ * découlent tous d'une graine conservée ici : avec la même banque, la même graine redonne exactement
+ * ce que l'élève a vu (voir AttemptComposer). L'instantané reste la référence si la banque a changé depuis.
+ *
+ * @phpstan-type Snapshot array{code: string, type: string, promptHtml: string, codeHtml: ?string, choices: list<array{key: string, html: string, correct: bool}>, acceptedAnswers: list<string>, explanationHtml: ?string, params?: array<string, scalar>|null}
  */
 #[ORM\Entity(repositoryClass: AttemptRepository::class)]
 #[ORM\Table(name: 'quiz_attempt')]
@@ -69,11 +73,37 @@ class Attempt
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $submittedAt = null;
 
+    /** Graine du générateur pseudo-aléatoire de la tentative. */
+    #[ORM\Column(type: Types::BIGINT, options: ['default' => 0])]
+    private int|string $seed = 0;
+
+    /** @var list<string> codes des questions de la banque au moment du tirage, triés */
+    #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
+    private array $poolCodes = [];
+
+    /** Contexte réseau au début de la tentative, puis dernier contexte observé. */
+    #[ORM\Column(length: 45, nullable: true)]
+    private ?string $ipAddress = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $userAgent = null;
+
+    #[ORM\Column(length: 45, nullable: true)]
+    private ?string $lastIp = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $lastUserAgent = null;
+
     /**
      * @param list<Snapshot> $questions
+     * @param list<string>   $poolCodes
      */
-    public function __construct(User $student, string $itemCode, int $thresholdPercent, array $questions, \DateTimeImmutable $startedAt, \DateTimeImmutable $expiresAt)
+    public function __construct(User $student, string $itemCode, int $thresholdPercent, array $questions, \DateTimeImmutable $startedAt, \DateTimeImmutable $expiresAt, int $seed = 0, array $poolCodes = [], ?string $ipAddress = null, ?string $userAgent = null)
     {
+        $this->seed = $seed;
+        $this->poolCodes = $poolCodes;
+        $this->ipAddress = $this->lastIp = $ipAddress;
+        $this->userAgent = $this->lastUserAgent = null === $userAgent ? null : mb_substr($userAgent, 0, 255);
         $this->id = Uuid::v7();
         $this->student = $student;
         $this->itemCode = $itemCode;
@@ -87,6 +117,58 @@ class Attempt
     public function getId(): Uuid
     {
         return $this->id;
+    }
+
+    public function getSeed(): int
+    {
+        return (int) $this->seed;
+    }
+
+    /** @return list<string> */
+    public function getPoolCodes(): array
+    {
+        return $this->poolCodes;
+    }
+
+    public function getIpAddress(): ?string
+    {
+        return $this->ipAddress;
+    }
+
+    public function getUserAgent(): ?string
+    {
+        return $this->userAgent;
+    }
+
+    /**
+     * Compare le contexte d'une requête au dernier contexte connu et le met à jour.
+     *
+     * @return list<array{type: 'changement_ip'|'changement_navigateur', avant: ?string, apres: ?string}>
+     */
+    public function observeContext(?string $ip, ?string $userAgent): array
+    {
+        $userAgent = null === $userAgent ? null : mb_substr($userAgent, 0, 255);
+        $changes = [];
+        if (null !== $ip && null !== $this->lastIp && $ip !== $this->lastIp) {
+            $changes[] = ['type' => 'changement_ip', 'avant' => $this->lastIp, 'apres' => $ip];
+        }
+        if (null !== $userAgent && null !== $this->lastUserAgent && $userAgent !== $this->lastUserAgent) {
+            $changes[] = ['type' => 'changement_navigateur', 'avant' => $this->lastUserAgent, 'apres' => $userAgent];
+        }
+        $this->lastIp = $ip ?? $this->lastIp;
+        $this->lastUserAgent = $userAgent ?? $this->lastUserAgent;
+
+        return $changes;
+    }
+
+    /**
+     * Instantané complet, y compris les bonnes réponses, pour l'enseignant (consultation, reconstitution).
+     *
+     * @return list<Snapshot>
+     */
+    public function getSnapshot(): array
+    {
+        return $this->questions;
     }
 
     public function getStudent(): User
@@ -224,10 +306,13 @@ class Attempt
     /**
      * Enregistre une réponse provisoire. Les clés de choix inconnues sont ignorées.
      *
+     * Renvoie vrai si la réponse enregistrée a changé.
+     *
      * @param string|list<string>|null $answer
      */
-    public function recordAnswer(int $index, string|array|null $answer, \DateTimeImmutable $now): void
+    public function recordAnswer(int $index, string|array|null $answer, \DateTimeImmutable $now): bool
     {
+        $before = $this->answers[$index] ?? null;
         if (!$this->isOpen($now)) {
             throw new \DomainException('Cette tentative est close.');
         }
@@ -241,11 +326,18 @@ class Attempt
             QuestionType::Short => \is_string($answer) ? mb_substr(trim($answer), 0, 200) : null,
         };
 
-        if (null === $clean) {
+        if (null === $clean || '' === $clean || [] === $clean) {
             unset($this->answers[$index]);
         } else {
             $this->answers[$index] = $clean;
         }
+
+        return $before !== ($this->answers[$index] ?? null);
+    }
+
+    public function hasCode(int $index): bool
+    {
+        return null !== ($this->questions[$index]['codeHtml'] ?? null);
     }
 
     /**

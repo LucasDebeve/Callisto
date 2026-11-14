@@ -333,6 +333,29 @@
     .answer-line.is-chosen-wrong { background: color-mix(in srgb, var(--wrong) 12%, var(--surface)); }
     .answer-line p { margin: 0; }
 
+    /* Session de QCM */
+    .quiz-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
+    /* Frein à la copie en un geste (pas une protection) : l'énoncé n'est pas sélectionnable, les champs le restent. */
+    .quiz-statement { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .quiz-statement input, .quiz-statement textarea { -webkit-user-select: text; user-select: text; }
+    :root:fullscreen body { overflow-y: auto; }
+
+    /* Indices d'une tentative (espace enseignant) */
+    .signal { display: grid; grid-template-columns: auto 1fr; gap: .15rem .6rem; padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
+    .signal:last-child { border-bottom: 0; }
+    .signal-mark { grid-row: span 2; width: .7rem; height: .7rem; margin-top: .4rem; transform: rotate(45deg); border: 2px solid var(--text-2); }
+    .signal.is-attention .signal-mark { background: var(--wrong); border-color: var(--wrong); }
+    .signal-label { font-weight: 600; }
+    .signal-detail { color: var(--text-2); font-size: .9rem; }
+    .flag { display: inline-flex; align-items: center; gap: .3rem; font-size: .8125rem; font-weight: 600; }
+    .flag::before { content: ""; width: .5rem; height: .5rem; transform: rotate(45deg); border: 1.5px solid currentColor; }
+    .flag.is-attention { color: var(--wrong); }
+    .flag.is-attention::before { background: currentColor; }
+    .flag.is-calme { color: var(--text-2); }
+    .event-list { font-family: var(--font-code); font-size: .8125rem; }
+    .event-list li { display: grid; grid-template-columns: 6.5rem 3rem 1fr; gap: .5rem; padding: .2rem 0; border-bottom: 1px dashed var(--border); }
+    .event-list .is-client { color: var(--text-2); }
+
     /* Tableau de saisie enseignant */
     .entry-grid-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
     .entry-grid { border-collapse: separate; border-spacing: 0; min-width: 100%; }

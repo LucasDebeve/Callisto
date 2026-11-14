@@ -1,0 +1,7 @@
+{# Résumé des indices d'une analyse. Variable : analysis #}
+{% set attention = analysis.signals|filter(s => s.level == 'attention') %}
+{% if attention is empty %}
+    <span class="flag is-calme">{{ analysis.signals is empty ? 'Aucun indice' : analysis.signals|length ~ ' remarque' ~ (analysis.signals|length > 1 ? 's') }}</span>
+{% else %}
+    <span class="flag is-attention">{{ attention|length }} indice{{ attention|length > 1 ? 's' }} à examiner</span>
+{% endif %}

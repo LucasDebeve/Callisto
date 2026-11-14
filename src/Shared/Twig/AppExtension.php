@@ -69,4 +69,18 @@ final class AppExtension
     {
         return $total > 0 ? (int) round(100 * $value / $total) : 0;
     }
+
+    /** Durée en secondes, au format de l'analyse des tentatives (1,4 s ; 2 min 05 s). */
+    #[AsTwigFilter('attempt_seconds')]
+    public function attemptSeconds(int|float $seconds): string
+    {
+        return \App\Quiz\Domain\AttemptAnalysis::seconds((float) $seconds);
+    }
+
+    /** Valeur d'un paramètre de question, telle qu'affichée à l'élève. */
+    #[AsTwigFilter('attempt_value')]
+    public function attemptValue(mixed $value): string
+    {
+        return \App\Quiz\Template\TemplateEngine::stringify($value);
+    }
 }

@@ -1,0 +1,44 @@
+{% extends 'layout/teacher.html.twig' %}
+
+{% block title %}Tentatives de QCM{% endblock %}
+
+{% block content %}
+<h1 class="mb-2">Tentatives de QCM</h1>
+<p class="muted mb-6 max-w-[70ch]">Les indices (réponses très rapides, sorties de la page, collages…) aident à repérer une tentative à
+    regarder de plus près. Ils ne prouvent rien à eux seuls et ne modifient ni la correction ni les validations.</p>
+
+<form method="get" class="mb-4 flex flex-wrap items-end gap-3">
+    <div class="field mb-0!">
+        <label class="field-label" for="classe">Classe</label>
+        <select class="field-input" id="classe" name="classe">
+            <option value="">Toutes</option>
+            {% for c in classes %}<option value="{{ c.id }}" {% if c.id == classId %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+    </div>
+    <label class="flex min-h-11 items-center gap-2"><input type="checkbox" name="indices" value="1" {% if onlySignals %}checked{% endif %}> Seulement avec des indices à examiner</label>
+    <button class="btn btn-secondary" type="submit">Filtrer</button>
+</form>
+
+{% if rows is empty %}
+    {% include 'components/_empty.html.twig' %}
+{% else %}
+<div class="table-wrap card p-0!">
+    <table class="data-table">
+        <thead><tr><th scope="col">Envoyée le</th><th scope="col">Élève</th><th scope="col">Savoir</th><th scope="col">Score</th><th scope="col">Indices</th></tr></thead>
+        <tbody>
+            {% for row in rows %}
+                {% set a = row.attempt %}
+                <tr>
+                    <td class="whitespace-nowrap"><a href="{{ path('teacher_attempt_show', {id: a.id}) }}">{{ a.submittedAt|date('d/m/Y H:i') }}</a></td>
+                    <td>{{ a.student.displayName }} <span class="muted text-sm">{{ a.student.schoolClass ? a.student.schoolClass.name }}</span></td>
+                    <td>{{ row.item ? row.item.title : a.itemCode }}</td>
+                    <td class="mono">{{ a.score }}/{{ a.total }}{% if a.passed %} {{ icon('check', 'icon-sm', 'seuil atteint') }}{% endif %}</td>
+                    <td>{% include 'teacher/attempts/_flags.html.twig' with {analysis: row.analysis} %}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p class="muted mt-2 text-sm">Les 150 tentatives les plus récentes.</p>
+{% endif %}
+{% endblock %}

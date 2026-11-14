@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Content\Import;
 
+use App\Quiz\Template\TemplateEngine;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\NodeInterface;
@@ -161,6 +162,40 @@ final class ContentSchema
             ->end()
             ->arrayNode('reponses_acceptees')->scalarPrototype()->end()->defaultValue([])->end()
             ->scalarNode('explication')->defaultNull()->end()
+            ->arrayNode('parametres')
+                ->info('Question paramétrée : valeurs tirées pour chaque élève.')
+                ->useAttributeAsKey('_cle')
+                ->normalizeKeys(false)
+                ->defaultValue([])
+                ->arrayPrototype()
+                    ->children()
+                        ->arrayNode('entier')->integerPrototype()->end()->end()
+                        ->integerNode('pas')->min(1)->end()
+                        ->arrayNode('choix')->scalarPrototype()->end()->end()
+                        ->arrayNode('nom')->scalarPrototype()->end()->end()
+                        ->arrayNode('different_de')->scalarPrototype()->end()->end()
+                    ->end()
+                    ->validate()
+                        ->ifTrue(static fn (array $p): bool => 1 !== \count(array_filter([[] !== ($p['entier'] ?? []), [] !== ($p['choix'] ?? []), [] !== ($p['nom'] ?? [])])))
+                        ->thenInvalid('Un paramètre se définit par exactement une clé parmi entier, choix ou nom : %s')
+                    ->end()
+                    ->validate()
+                        ->ifTrue(static fn (array $p): bool => [] !== ($p['entier'] ?? []) && (2 !== \count($p['entier']) || $p['entier'][0] > $p['entier'][1]))
+                        ->thenInvalid('entier attend [minimum, maximum] avec minimum ≤ maximum : %s')
+                    ->end()
+                    ->validate()
+                        ->ifTrue(static fn (array $p): bool => [] !== array_filter($p['nom'] ?? [], static fn ($n): bool => !\is_string($n) || !preg_match(TemplateEngine::NAME_PATTERN, $n)))
+                        ->thenInvalid('nom attend des identifiants (lettres, chiffres, souligné) : %s')
+                    ->end()
+                ->end()
+            ->end()
+            ->arrayNode('calculs')
+                ->info('Valeurs calculées à partir des paramètres (expressions).')
+                ->useAttributeAsKey('_cle')
+                ->normalizeKeys(false)
+                ->defaultValue([])
+                ->scalarPrototype()->end()
+            ->end()
         ->end();
 
         return $builder->buildTree();

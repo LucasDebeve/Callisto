@@ -25,7 +25,7 @@ final class AuthorizationMatrixTest extends AppTestCase
     ];
 
     /** Routes portant l'identifiant d'une tentative : réservées à son propriétaire. */
-    private const ATTEMPT_ROUTES = ['quiz_question', 'quiz_review', 'quiz_submit', 'quiz_result'];
+    private const ATTEMPT_ROUTES = ['quiz_question', 'quiz_review', 'quiz_submit', 'quiz_result', 'quiz_journal'];
 
     /** Routes de connexion de l'espace enseignant, accessibles sans être connecté. */
     private const TEACHER_PUBLIC = ['teacher_login', 'teacher_logout', 'teacher_2fa_login', 'teacher_2fa_login_check'];
@@ -85,6 +85,7 @@ final class AuthorizationMatrixTest extends AppTestCase
             ['GET', "/tentative/$id/recapitulatif"],
             ['POST', "/tentative/$id/envoyer"],
             ['GET', "/tentative/$id/resultat"],
+            ['POST', "/tentative/$id/journal"],
         ] as [$method, $path]) {
             $this->client->request($method, $path, ['reponse' => 'a', 'aller' => 'suivante']);
             self::assertResponseStatusCodeSame(404, "$method $path");
@@ -94,6 +95,12 @@ final class AuthorizationMatrixTest extends AppTestCase
         self::assertNotNull($fresh);
         self::assertFalse($fresh->isSubmitted());
         self::assertSame([], $fresh->getAnswers());
+        self::assertSame(0, static::getContainer()->get(\App\Quiz\Repository\AttemptEventRepository::class)->countFromClient($fresh));
+
+        // L'enseignant d'une autre classe ne voit pas cette tentative ; celui de Tom, oui.
+        $this->client->loginUser($this->user('prof'), 'teacher');
+        $this->client->request('GET', "/enseignant/tentatives/$id");
+        self::assertResponseIsSuccessful();
     }
 
     public function testTeacherCannotManageAnotherTeachersStudents(): void

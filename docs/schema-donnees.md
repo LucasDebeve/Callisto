@@ -48,10 +48,17 @@ dans `CALLISTO_FILES_DIR` sous un nom d'empreinte SHA-256.
 
 - `quiz_question` : `code`, `item_code`, `type`, `prompt_html`, `code_html`, `choices` (JSON : clé, HTML,
   juste), `accepted_answers`, `explanation_html`, `archived`.
+- `quiz_question.template` (JSON, facultatif) : gabarit brut d'une question paramétrée (paramètres, calculs,
+  textes avec `{{ … }}`). Les colonnes HTML contiennent alors un exemple.
 - `quiz_attempt` : identifiant UUID (non devinable), élève, `item_code`, `threshold_percent`, `questions`
-  (instantané complet des questions tirées, réponses dans l'ordre mélangé), `answers`, `results`, `score`,
-  `total`, `passed`, `started_at`, `expires_at`, `submitted_at` (EQ6). L'instantané rend l'historique
-  indépendant des modifications ultérieures de la banque.
+  (instantané complet des questions tirées, réponses dans l'ordre mélangé, valeurs des paramètres), `answers`,
+  `results`, `score`, `total`, `passed`, `started_at`, `expires_at`, `submitted_at` (EQ6), `seed` (graine de
+  la composition), `pool_codes` (banque au moment du tirage), `ip_address`/`user_agent` (au début) et
+  `last_ip`/`last_user_agent` (dernier contexte observé). L'instantané rend l'historique indépendant des
+  modifications ultérieures de la banque.
+- `quiz_attempt_event` : journal de la tentative (`type`, `question_index`, `occurred_ms` heure du serveur en
+  millisecondes, `client_ms` heure annoncée par le navigateur, `from_client`, `details`). Supprimé avec la
+  tentative.
 
 ## Progression
 

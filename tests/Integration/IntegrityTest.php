@@ -83,6 +83,45 @@ final class IntegrityTest extends KernelTestCase
         }
     }
 
+    public function testImportSamplesParameterizedQuestions(): void
+    {
+        $dir = sys_get_temp_dir().'/callisto-import-'.bin2hex(random_bytes(4));
+        $fs = new Filesystem();
+        $fs->mirror(\dirname(__DIR__).'/Fixtures/content', $dir);
+        $fs->appendToFile($dir.'/premiere/02-python/01-bases/qcm/prem-py-boucles.yaml', <<<'YAML'
+              - code: casse-identiques
+                type: unique
+                enonce: "Choix {{ a }}"
+                parametres:
+                  a: { entier: [1, 3] }
+                choix:
+                  - texte: "{{ a * 2 }}"
+                    juste: true
+                  - texte: "{{ a + 2 }}"
+              - code: casse-fonction
+                type: courte
+                enonce: "{{ inconnue(a) }}"
+                parametres:
+                  a: { entier: [1, 3] }
+                reponses_acceptees: ["x"]
+              - code: casse-sans-parametre
+                type: courte
+                enonce: "Valeur {{ a }}"
+                reponses_acceptees: ["x"]
+            YAML);
+
+        try {
+            [$report] = static::getContainer()->get(ContentImporter::class)->analyze($dir, false);
+            $errors = implode("\n", $report->getErrors());
+
+            self::assertStringContainsString('« casse-identiques » : deux choix deviennent identiques avec a = 2', $errors);
+            self::assertStringContainsString('« casse-fonction » : expression « inconnue(a) » invalide', $errors);
+            self::assertStringContainsString('« casse-sans-parametre » : « {{ … }} » utilisé sans paramètres', $errors);
+        } finally {
+            $fs->remove($dir);
+        }
+    }
+
     public function testReimportArchivesMissingItemsWithoutTouchingValidations(): void
     {
         $dir = sys_get_temp_dir().'/callisto-import-'.bin2hex(random_bytes(4));

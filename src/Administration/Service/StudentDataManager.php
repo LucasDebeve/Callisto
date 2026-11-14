@@ -8,6 +8,8 @@ use App\Account\Entity\SchoolClass;
 use App\Account\Entity\User;
 use App\Administration\AuditLogger;
 use App\Progress\Repository\ValidationRepository;
+use App\Quiz\Entity\AttemptEvent;
+use App\Quiz\Repository\AttemptEventRepository;
 use App\Quiz\Repository\AttemptRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -23,6 +25,7 @@ final readonly class StudentDataManager
         private EntityManagerInterface $em,
         private ValidationRepository $validations,
         private AttemptRepository $attempts,
+        private AttemptEventRepository $events,
         private AuditLogger $audit,
     ) {
     }
@@ -30,6 +33,8 @@ final readonly class StudentDataManager
     /** @return array<string, mixed> */
     public function export(User $teacher, User $student): array
     {
+        $attempts = $this->attempts->findAllFor($student);
+        $journals = $this->events->findForAttempts($attempts);
         $data = [
             'compte' => [
                 'identifiant' => $student->getUsername(),
@@ -55,7 +60,16 @@ final readonly class StudentDataManager
                 'total' => $a->getTotal(),
                 'seuil_pourcent' => $a->getThresholdPercent(),
                 'reponses' => $a->getAnswers(),
-            ], $this->attempts->findAllFor($student)),
+                'graine' => $a->getSeed(),
+                'adresse_ip' => $a->getIpAddress(),
+                'navigateur' => $a->getUserAgent(),
+                'journal' => array_map(static fn (AttemptEvent $e) => [
+                    'type' => $e->getType(),
+                    'question' => $e->getQuestionIndex(),
+                    'date' => $e->getOccurredAt()->format('Y-m-d\TH:i:s.vP'),
+                    'details' => $e->getDetails(),
+                ], $journals[(string) $a->getId()] ?? []),
+            ], $attempts),
         ];
         $this->audit->log(AuditLogger::STUDENT_EXPORTED, $teacher->getUserIdentifier(), $student->getUserIdentifier());
 

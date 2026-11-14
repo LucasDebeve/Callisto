@@ -17,6 +17,7 @@
             <div class="nav-orbit">
             <a class="nav-link" href="{{ path('teacher_dashboard') }}" {% if route == 'teacher_dashboard' %}aria-current="page"{% endif %}>{{ icon('house') }}Accueil</a>
             <a class="nav-link" href="{{ path('teacher_classes') }}" {% if route starts with 'teacher_class' or route starts with 'teacher_entry' or route starts with 'teacher_student' %}aria-current="page"{% endif %}>{{ icon('users') }}Classes et saisie</a>
+            <a class="nav-link" href="{{ path('teacher_attempts') }}" {% if route starts with 'teacher_attempt' %}aria-current="page"{% endif %}>{{ icon('clipboard-list') }}Tentatives de QCM</a>
             <a class="nav-link" href="{{ path('teacher_content') }}" {% if route starts with 'teacher_content' %}aria-current="page"{% endif %}>{{ icon('file-text') }}Contenus</a>
             <a class="nav-link" href="{{ path('teacher_quiz_bank') }}" {% if route == 'teacher_quiz_bank' %}aria-current="page"{% endif %}>{{ icon('clipboard-list') }}Banque de QCM</a>
             <a class="nav-link" href="{{ path('teacher_audit') }}" {% if route == 'teacher_audit' %}aria-current="page"{% endif %}>{{ icon('scroll-text') }}Journal d'audit</a>

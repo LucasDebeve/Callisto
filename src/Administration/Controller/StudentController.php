@@ -12,6 +12,9 @@ use App\Progress\Domain\GradeCalculator;
 use App\Progress\Service\HistoryBuilder;
 use App\Progress\Service\ProgressRecorder;
 use App\Progress\Service\SkyBuilder;
+use App\Quiz\Repository\AttemptEventRepository;
+use App\Quiz\Repository\AttemptRepository;
+use App\Quiz\Service\AttemptReview;
 use App\Referential\Service\ReferentialCatalog;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -29,8 +32,15 @@ final class StudentController extends TeacherController
 {
     #[Route('', name: 'teacher_student_show', methods: ['GET'])]
     #[IsGranted(StudentVoter::MANAGE, subject: 'student', statusCode: 404)]
-    public function show(User $student, ProgressRecorder $progress, SkyBuilder $sky, HistoryBuilder $history, ReferentialCatalog $referential, GradeCalculator $grades): Response
+    public function show(User $student, ProgressRecorder $progress, SkyBuilder $sky, HistoryBuilder $history, ReferentialCatalog $referential, GradeCalculator $grades, AttemptRepository $attempts, AttemptEventRepository $events, AttemptReview $review): Response
     {
+        $recent = $attempts->findSubmittedFor($student, null, 20);
+        $journals = $events->findForAttempts($recent);
+        $attemptRows = array_map(static fn ($a) => [
+            'attempt' => $a,
+            'item' => $referential->item($a->getItemCode()),
+            'analysis' => $review->analyze($a, $journals[(string) $a->getId()] ?? []),
+        ], $recent);
         $ledger = $progress->ledgerFor($student);
         $level = (string) $student->getLevelCode();
         $items = $referential->itemsOfLevel($level);
@@ -39,6 +49,7 @@ final class StudentController extends TeacherController
             'student' => $student,
             'constellations' => $sky->constellations($level, $ledger),
             'timeline' => $history->timeline($student),
+            'attempts' => $attemptRows,
             'grade' => $grades->compute($sky->countByType($items, $ledger)),
             'counts' => $sky->countByType($items, $ledger),
         ]);

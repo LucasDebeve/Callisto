@@ -7,6 +7,11 @@ namespace App\Content\Import;
 /**
  * Contenu lu, validé et rendu, prêt à être publié. Structure interne à l'import.
  */
+/**
+ * @phpstan-import-type QuestionTemplate from \App\Quiz\Entity\Question
+ *
+ * @phpstan-type QuestionData array{item: string, type: string, prompt: string, code: ?string, language: string, choices: list<array{texte: string, juste: bool}>, accepted: list<string>, explanation: ?string, parameters: array<string, array<string, mixed>>, computations: array<string, string>, template?: QuestionTemplate|null, promptHtml: string, codeHtml: ?string, choicesHtml: list<array{key: string, html: string, correct: bool}>, explanationHtml: ?string, file: string}
+ */
 final class PreparedContent
 {
     /** @var array<string, array{title: string, position: int}> */
@@ -27,7 +32,7 @@ final class PreparedContent
     /** @var array<string, array{chapter: string, title: string, position: int, items: list<string>, published: bool, statement: string, solution: ?string, statementHtml: string, solutionHtml: ?string, file: string}> */
     public array $exercises = [];
 
-    /** @var array<string, array{item: string, type: string, prompt: string, code: ?string, language: string, choices: list<array{texte: string, juste: bool}>, accepted: list<string>, explanation: ?string, promptHtml: string, codeHtml: ?string, choicesHtml: list<array{key: string, html: string, correct: bool}>, explanationHtml: ?string, file: string}> */
+    /** @var array<string, QuestionData> */
     public array $questions = [];
 
     /** @var array<string, array{absolute: string, chapter: string}> chemin relatif => fichier */

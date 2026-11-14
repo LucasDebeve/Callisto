@@ -2,7 +2,7 @@ savoir: prem-ent-binaire
 questions:
   - code: prem-bin-q1
     type: unique
-    enonce: Que vaut `1011` en base 2 ?
+    enonce: Que vaut `1011` (écrit en base 2) en base 10 ?
     choix:
       - texte: "11"
         juste: true
@@ -38,3 +38,27 @@ questions:
       - texte: "64"
         juste: true
     explication: 16 = 2⁴ et 64 = 2⁶ ; 24 n'est pas une puissance de 2.
+  # Questions paramétrées : chaque élève reçoit ses propres valeurs.
+  - code: prem-bin-p1
+    type: courte
+    enonce: Écris {{ n }} en base 2 (sans préfixe).
+    parametres:
+      n: { entier: [128, 255] }
+    calculs:
+      b: "base(n, 2)"
+    reponses_acceptees: ["{{ b }}", "0b{{ b }}"]
+    explication: "{{ n }} s'écrit `{{ b }}` en base 2 : on décompose en puissances de 2, de 128 jusqu'à 1."
+  - code: prem-bin-p2
+    type: unique
+    enonce: "Que vaut `{{ b }}` (écrit en base 2) en base 10 ?"
+    parametres:
+      n: { entier: [20, 120] }
+    calculs:
+      b: "base(n, 2)"
+    choix:
+      - texte: "{{ n }}"
+        juste: true
+      - texte: "{{ n * 2 }}"
+      - texte: "{{ div(n, 2) }}"
+      - texte: "{{ n + 1 }}"
+    explication: "En additionnant les puissances de 2 des bits à 1, on obtient {{ n }}."

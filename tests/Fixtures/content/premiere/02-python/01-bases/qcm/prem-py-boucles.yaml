@@ -27,3 +27,26 @@ questions:
       - texte: "3"
       - texte: "10"
     explication: s = 1 + 2 + 3 = 6.
+  - code: prem-bou-p1
+    type: unique
+    enonce: Qu'affiche ce programme ?
+    code_source: |
+      {{ v }} = {{ d }}
+      for {{ i }} in range({{ k }}):
+          {{ v }} = {{ v }} + {{ a }}
+      print({{ v }})
+    parametres:
+      v: { nom: [total, somme, acc, compteur, s, resultat] }
+      i: { nom: [i, j, n, tour, etape], different_de: [v] }
+      d: { entier: [1, 5] }
+      k: { entier: [3, 7] }
+      a: { entier: [2, 9] }
+    calculs:
+      r: "d + k * a"
+    choix:
+      - texte: "{{ r }}"
+        juste: true
+      - texte: "{{ r - a }}"
+      - texte: "{{ r + a }}"
+      - texte: Le programme provoque une erreur
+    explication: "La boucle s'exécute {{ k }} fois et ajoute {{ a }} à chaque tour : {{ d }} + {{ k }} × {{ a }} = {{ r }}."

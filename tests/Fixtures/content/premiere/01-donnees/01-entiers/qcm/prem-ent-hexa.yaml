@@ -14,3 +14,12 @@ questions:
     enonce: Écris 15 en base 16.
     reponses_acceptees: ["F", "0xF"]
     explication: Après 9 viennent A (10), B, C, D, E et F (15).
+  - code: prem-hex-p1
+    type: courte
+    enonce: Écris {{ n }} en base 16 (sans préfixe).
+    parametres:
+      n: { entier: [26, 255] }
+    calculs:
+      h: "base(n, 16)"
+    reponses_acceptees: ["{{ h }}", "0x{{ h }}"]
+    explication: "{{ n }} = {{ div(n, 16) }} × 16 + {{ n % 16 }}, d'où `{{ h }}`."

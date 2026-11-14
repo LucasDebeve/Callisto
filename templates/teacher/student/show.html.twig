@@ -25,6 +25,25 @@
                 {% endfor %}
             </ul>
         </section>
+        <section class="card" aria-labelledby="tentatives-eleve">
+            <h2 id="tentatives-eleve" class="mb-4">Tentatives de QCM</h2>
+            {% if attempts is empty %}
+                <p class="muted">Rien ici pour l'instant.</p>
+            {% else %}
+                <ul class="sky-rows">
+                    {% for row in attempts %}
+                        <li class="sky-row">
+                            <a href="{{ path('teacher_attempt_show', {id: row.attempt.id}) }}">{{ row.item ? row.item.title : row.attempt.itemCode }}</a>
+                            <span class="flex flex-wrap items-center gap-3 text-sm">
+                                <span class="mono">{{ row.attempt.score }}/{{ row.attempt.total }}</span>
+                                <span class="muted">{{ row.attempt.submittedAt|date('d/m/Y H:i') }}</span>
+                                {% include 'teacher/attempts/_flags.html.twig' with {analysis: row.analysis} %}
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
         <section class="card" aria-labelledby="historique-eleve">
             <h2 id="historique-eleve" class="mb-4">Historique complet</h2>
             {% if timeline is empty %}<p class="muted">Rien ici pour l'instant.</p>{% else %}{% include 'progress/_timeline.html.twig' with {timeline: timeline, compact: false} %}{% endif %}

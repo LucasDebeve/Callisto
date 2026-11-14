@@ -26,7 +26,6 @@ services:
     App\Referential\Domain\ConstellationLayout: ~
 
     Random\Randomizer: ~
-    App\Quiz\Domain\QuestionDrawer: ~
 
     App\Shared\Http\SessionIdleSubscriber:
         arguments:
